@@ -19,7 +19,8 @@ struct SetupView: View {
                 Divider()
                 Group {
                     if let shown {
-                        StepDetail(row: shown, number: number(shown)) { setup.perform($0) }
+                        ScrollView { StepDetail(row: shown, number: number(shown)) { setup.perform($0) } }
+                            .scrollBounceBehavior(.basedOnSize)
                     } else {
                         Finished(setup: setup)
                     }
@@ -29,9 +30,9 @@ struct SetupView: View {
             Divider()
             footer
         }
-        .frame(width: 880, height: 680)
+        .frame(width: 880, height: 724)
         .ignoresSafeArea()
-        .frame(width: 880, height: 652)  // the hidden title bar adds the other 28
+        .frame(width: 880, height: 696)  // the hidden title bar adds the other 28
         .tint(.photon)
         .task { await setup.lookAround() }
         .onChange(of: setup.current) { picked = nil }
@@ -51,9 +52,11 @@ struct SetupView: View {
             } else if setup.isFinished {
                 Button("Check again") { setup.start() }
             } else {
-                Button(startTitle) {
+                Button {
                     picked = nil
                     setup.start()
+                } label: {
+                    Text(startTitle).foregroundStyle(setup.hasLookedAround ? AnyShapeStyle(.white) : AnyShapeStyle(.secondary))
                 }
                 .buttonStyle(.borderedProminent)
                 .keyboardShortcut(.defaultAction)
@@ -290,6 +293,7 @@ private struct StepDetail: View {
                 }
                 .padding(.leading, 56)
             }
+            if row.id == "game", row.state != .done { ByHand().padding(.leading, 56) }
         }
         .padding(28)
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -313,7 +317,8 @@ private struct StepDetail: View {
             }
             if case .waiting(let action?) = row.state {
                 if action.kind == .approve || row.fraction == nil {
-                    Button(action.title) { perform(action) }.buttonStyle(.borderedProminent).controlSize(.large)
+                    Button { perform(action) } label: { Text(action.title).foregroundStyle(.white) }
+                        .buttonStyle(.borderedProminent).controlSize(.large)
                 } else {
                     Button(action.title) { perform(action) }.controlSize(.large)
                 }
@@ -323,6 +328,46 @@ private struct StepDetail: View {
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(.quaternary.opacity(0.5), in: .rect(cornerRadius: 10))
         .padding(.leading, 56)
+    }
+}
+
+/// What the game needs from Steam, for anyone who installs it again without this app.
+private struct ByHand: View {
+    @State private var copied = false
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            Label {
+                Text("Installing the game without this app next time?").fontWeight(.semibold)
+            } icon: {
+                Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(.orange)
+            }
+            Text("It crashes without these two settings. Check them in Steam: right-click the game and open Properties.")
+            Grid(alignment: .leadingFirstTextBaseline, horizontalSpacing: 14, verticalSpacing: 8) {
+                GridRow {
+                    Text("Compatibility tool").foregroundStyle(.secondary)
+                    Text("CrossOver 26.3").fontWeight(.medium)
+                }
+                GridRow {
+                    Text("Launch options").foregroundStyle(.secondary)
+                    HStack(alignment: .firstTextBaseline, spacing: 10) {
+                        Text(LaunchOptions.line).font(.system(size: 11, design: .monospaced)).textSelection(.enabled)
+                        Button(copied ? "Copied" : "Copy") {
+                            NSPasteboard.general.clearContents()
+                            copied = NSPasteboard.general.setString(LaunchOptions.line, forType: .string)
+                        }
+                        .controlSize(.small)
+                    }
+                }
+            }
+            Text("On another Mac, run this app first. The game also needs DXMT 0.81 there.").foregroundStyle(.secondary)
+        }
+        .font(.callout)
+        .fixedSize(horizontal: false, vertical: true)
+        .padding(16)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(.orange.opacity(0.10), in: .rect(cornerRadius: 10))
+        .overlay { RoundedRectangle(cornerRadius: 10).strokeBorder(.orange.opacity(0.35)) }
     }
 }
 
@@ -336,6 +381,7 @@ private struct Finished: View {
                 .foregroundStyle(.secondary).lineSpacing(2).fixedSize(horizontal: false, vertical: true)
             Button { setup.play() } label: {
                 Label("Play", systemImage: "play.fill").font(.system(size: 15, weight: .semibold)).padding(.horizontal, 14)
+                    .foregroundStyle(.white)
             }
             .buttonStyle(.borderedProminent).controlSize(.extraLarge)
             .disabled(setup.launch == .starting)

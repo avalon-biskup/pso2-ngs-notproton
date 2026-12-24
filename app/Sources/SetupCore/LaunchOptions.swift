@@ -7,6 +7,9 @@ public enum LaunchOptions {
         ("WINEMSYNC", "1"),
     ]
 
+    /// The whole line, for someone setting the game up by hand.
+    public static var line: String { merged(into: "") }
+
     public static func isReady(_ options: String) -> Bool {
         let words = options.split(separator: " ").map(String.init)
         guard let command = words.firstIndex(of: "%command%") else { return false }

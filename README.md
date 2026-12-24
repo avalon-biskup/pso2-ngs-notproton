@@ -74,11 +74,9 @@ Your Steam settings are backed up before they change, and launch options you add
 > [!WARNING]
 > SEGA doesn't support playing this way. The game's anti-cheat accepted this setup in testing, with nothing disguised or bypassed, but an update could change that. Play at your own risk.
 
-This is an early version:
-
 - It has been tested on two Macs: an M4 Pro with macOS 27.3 and a MacBook Air M2 with macOS 15.8.3.
 - On the M4 Pro, the game ran for about two minutes, up to loading into the world. Longer sessions still need testing.
-- The app's full setup has only run in simulation so far.
+- On the MacBook Air, the app has completed every step up to installing the game.
 - Some effects may be missing or look wrong, because DXMT doesn't support one graphics feature the game uses.
 - CrossOver 27 preview crashed while the world loaded, so use 26.3.
 
