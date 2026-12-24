@@ -8,6 +8,7 @@ public final class World: @unchecked Sendable {
     public let isDemo: Bool
     var findApp: (String) -> [URL]
     var steamRunning: () -> Bool
+    var steamReady: () -> Bool
     var gameRunning: () -> Bool
     var askSteamToQuit: () -> Void
     var startSteam: () -> Void
@@ -18,6 +19,7 @@ public final class World: @unchecked Sendable {
     init(home: URL, isDemo: Bool,
          findApp: @escaping (String) -> [URL],
          steamRunning: @escaping () -> Bool,
+         steamReady: @escaping () -> Bool,
          gameRunning: @escaping () -> Bool,
          askSteamToQuit: @escaping () -> Void,
          startSteam: @escaping () -> Void,
@@ -27,6 +29,7 @@ public final class World: @unchecked Sendable {
         self.isDemo = isDemo
         self.findApp = findApp
         self.steamRunning = steamRunning
+        self.steamReady = steamReady
         self.gameRunning = gameRunning
         self.askSteamToQuit = askSteamToQuit
         self.startSteam = startSteam
@@ -36,11 +39,18 @@ public final class World: @unchecked Sendable {
 
     public static func real() -> World {
         let find: (String) -> [URL] = { NSWorkspace.shared.urlsForApplications(withBundleIdentifier: $0) }
+        let home = URL(filePath: NSHomeDirectory())
+        let running = { Shell.succeeds("/usr/bin/pgrep", ["-x", "steam_osx"]) }
         return World(
-            home: URL(filePath: NSHomeDirectory()),
+            home: home,
             isDemo: false,
             findApp: find,
-            steamRunning: { Shell.succeeds("/usr/bin/pgrep", ["-x", "steam_osx"]) },
+            steamRunning: running,
+            steamReady: {
+                let log = home.appending(path: "Library/Application Support/Steam/logs/connection_log.txt")
+                guard running(), let data = try? Data(contentsOf: log) else { return false }
+                return isSignedIn(String(decoding: data.suffix(65536), as: UTF8.self))
+            },
             gameRunning: { Shell.succeeds("/usr/bin/pgrep", ["-f", "compatibilitytools.d/notproton[^/]*/run waitforexitandrun"]) },
             askSteamToQuit: { _ = Shell.succeeds("/usr/bin/open", ["-g", "steam://exit"]) },
             startSteam: {
@@ -75,9 +85,24 @@ public final class World: @unchecked Sendable {
     var cache: URL { home.appending(path: "Library/Caches/PSO2 NGS Setup") }
     public var backups: URL { home.appending(path: "Library/Application Support/PSO2 NGS Setup/Backups") }
 
-    /// The settings of whichever Steam account was used last.
+    /// Steam writes its state on every line of its connection log.
+    static func isSignedIn(_ log: String) -> Bool {
+        log.components(separatedBy: .newlines).last { $0.contains("] [Logg") }?.contains("] [Logged On,") ?? false
+    }
+
+    /// The settings of the account that signed in last. Going by the newest file alone can pick
+    /// another account on a Mac with several.
     var accountConfig: URL? {
         let folder = steam.appending(path: "userdata")
+        if let users = try? VDF(Data(contentsOf: steam.appending(path: "config/loginusers.vdf"))) {
+            let known = users.keys(["users"]).compactMap { id -> (file: URL, recent: Int, time: Int)? in
+                guard let number = UInt64(id), number > 76_561_197_960_265_728 else { return nil }
+                let file = folder.appending(path: "\(number - 76_561_197_960_265_728)/config/localconfig.vdf")
+                guard file.exists else { return nil }
+                return (file, users.value(["users", id, "MostRecent"]) == "1" ? 1 : 0, Int(users.value(["users", id, "timestamp"]) ?? "") ?? 0)
+            }
+            if let last = known.max(by: { ($0.recent, $0.time) < ($1.recent, $1.time) }) { return last.file }
+        }
         let accounts = (try? FileManager.default.contentsOfDirectory(atPath: folder.path(percentEncoded: false))) ?? []
         return accounts.filter { $0 != "0" }
             .map { folder.appending(path: "\($0)/config/localconfig.vdf") }

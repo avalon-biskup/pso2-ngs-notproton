@@ -67,7 +67,7 @@ If macOS asks for access to a drive, allow it. The app looks for the game in you
 3. **Adds it to NotProton** as a separate copy, used only by this game.
 4. **Sets up the game in Steam** with the right compatibility tool and launch options.
 5. **Follows the game download** in Steam.
-6. **Checks the launch** to confirm the game really used DXMT 0.81.
+6. **Checks everything again when you click Play**, repairs what's missing, then confirms the game really used DXMT 0.81.
 
 Your Steam settings are backed up before they change, and launch options you added yourself are kept. Steps that are already done are skipped, so you can run it again at any time.
 
@@ -78,7 +78,7 @@ Your Steam settings are backed up before they change, and launch options you add
 
 - It has been tested on two Macs: an M4 Pro with macOS 27.3 and a MacBook Air M2 with macOS 15.8.3.
 - On the M4 Pro, the game ran for about two minutes, up to loading into the world. Longer sessions still need testing.
-- On the MacBook Air, the app has completed every step up to installing the game.
+- On a second Mac, the app did the whole setup and the game loaded into the world.
 - Some effects may be missing or look wrong, because DXMT doesn't support one graphics feature the game uses.
 - CrossOver 27 preview crashed while the world loaded, so use 26.3.
 

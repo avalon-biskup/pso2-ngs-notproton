@@ -50,7 +50,7 @@ struct SetupView: View {
             if setup.isRunning {
                 Button("Stop") { setup.stop() }
             } else if setup.isFinished {
-                Button("Check again") { setup.start() }
+                Button("Check again") { setup.start() }.disabled(setup.launch == .starting)
             } else {
                 Button {
                     picked = nil
@@ -377,14 +377,14 @@ private struct Finished: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 18) {
             Text("Ready to play").font(.system(size: 26, weight: .bold))
-            Text("Start the game here or from Steam. In the PSO2 launcher, start the game, choose your character and wait for the world to load. The first launch takes longer while NotProton prepares its copy.")
+            Text("Start the game here or from Steam. In the PSO2 launcher, start the game, choose your character and wait for the world to load. Play checks DXMT 0.81 and the launch options first, and fixes them if needed.")
                 .foregroundStyle(.secondary).lineSpacing(2).fixedSize(horizontal: false, vertical: true)
             Button { setup.play() } label: {
                 Label("Play", systemImage: "play.fill").font(.system(size: 15, weight: .semibold)).padding(.horizontal, 14)
                     .foregroundStyle(.white)
             }
             .buttonStyle(.borderedProminent).controlSize(.extraLarge)
-            .disabled(setup.launch == .starting)
+            .disabled(setup.isRunning || setup.launch == .starting)
             if let launchLine {
                 Label(launchLine.0, systemImage: launchLine.1)
                     .foregroundStyle(launchLine.2).fixedSize(horizontal: false, vertical: true)
@@ -403,10 +403,12 @@ private struct Finished: View {
     private var launchLine: (String, String, Color)? {
         switch setup.launch {
         case .none: nil
-        case .starting: ("Starting the game…", "hourglass", .secondary)
+        case .checking: ("Checking DXMT 0.81 and the launch options…", "hourglass", .secondary)
+        case .starting: ("Starting the game… The first time can take several minutes.", "hourglass", .secondary)
         case .right: ("The game started with DXMT 0.81.", "checkmark.circle.fill", .done)
-        case .wrong: ("The game started without DXMT 0.81, so it will probably crash. Quit it and click Check again.", "exclamationmark.triangle.fill", .orange)
-        case .unseen: ("The game didn't start. Check Steam for a message.", "exclamationmark.triangle.fill", .orange)
+        case .withoutOptions: ("Steam started the game without its launch options, so it will probably crash. Quit it and click Play again. The app will then restart Steam with the right ones.", "exclamationmark.triangle.fill", .orange)
+        case .withoutVariant(let reason): ("NotProton couldn't use DXMT 0.81, so the game will probably crash. Quit it and click Play again.\(reason.isEmpty ? "" : " NotProton says: \(reason)")", "exclamationmark.triangle.fill", .orange)
+        case .unseen: ("The game hasn't started yet. Check Steam for a message, then click Play again.", "exclamationmark.triangle.fill", .orange)
         }
     }
 }
