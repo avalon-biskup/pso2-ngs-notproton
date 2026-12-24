@@ -28,6 +28,8 @@ The game crashes on a Mac with CrossOver's own graphics settings. DXMT, which tu
 | CrossOver's own DXMT | ❌ Crashes while the world loads |
 | **DXMT 0.81** | ✅ **Loads into the world** |
 
+For the exact errors and the fix, see [Technical details](#technical-details).
+
 ## Before you start
 
 - An **Apple silicon Mac** with macOS 15 or later
@@ -81,6 +83,63 @@ Your Steam settings are backed up before they change, and launch options you add
 - CrossOver 27 preview crashed while the world loaded, so use 26.3.
 
 If something goes wrong, see the [troubleshooting table](PSO2-NGS-HOWTO.md#if-something-goes-wrong).
+
+## Technical details
+
+The game uses DirectX 11, which macOS doesn't have, so every graphics call has to be translated to Metal. CrossOver 26.3 includes two translators, Apple's D3DMetal and the open-source DXMT, and the game crashes with both. The anti-cheat wasn't the cause: with DXMT, the game got past it to character selection before crashing.
+
+### Crash 1: D3DMetal, at startup
+
+```text
+wine: Unhandled page fault on read access to 4FFFFFFFFFFFFFD0 at address 000000021F5B2FB3
+```
+
+This address is inside Apple's D3DMetal library, at or right next to `D3D11CreateDevice`, the function that sets up DirectX 11. D3DMetal is closed source, so the exact cause is unknown. Setting `CX_GRAPHICS_BACKEND=dxmt` avoids it by using DXMT instead.
+
+### Crash 2: CrossOver's DXMT, while the world loads
+
+```text
+validateWithDevice:1956: failed assertion `Mesh Render Pipeline Descriptor Validation
+fragmentFunction must not be nil.
+```
+
+1. Metal has no geometry shaders, so DXMT runs them, and tessellation, through Metal **mesh pipelines**.
+2. While the world loads, the game draws with one of these pipelines and **no pixel shader**. DirectX 11 allows that. It's common when only depth is needed, for shadows for example.
+3. The older DXMT still told Metal that the pipeline had color outputs. Metal accepts that combination in an ordinary pipeline. In a mesh pipeline, it stops the whole game.
+
+### The fix in DXMT 0.81
+
+DXMT commit [`ab984cf`](https://github.com/3Shain/dxmt/commit/ab984cfd0083651ba0f8b1e66e348c4be99a02d6), by Feifan He of CodeWeavers, removes the color outputs when there is no pixel shader to write to them:
+
+```cpp
+if (pDesc->RasterizationEnabled && !pDesc->PixelShader)
+  num_rtvs = 0;
+```
+
+DXMT 0.81 is the first release with this change. A small DirectX 11 test program that draws the same way crashes with CrossOver 26.3's DXMT and works with 0.81.
+
+| DXMT version | Crash 2 fixed | Result with the game |
+|---|---|---|
+| 0.72 + 25 commits, in CrossOver 26.3 | No | Crashes while the world loads |
+| 0.80 | No | Not tested |
+| **0.81, used here** | **Yes** | **Loads into the world** |
+| 0.80 + 279 commits, in the CrossOver 27 preview | Yes, going by the test program | A different crash, inside DXMT's `d3d11.dll`. Seen once, cause unknown |
+
+### How 0.81 replaces the older version
+
+NotProton can run a game with a changed copy of CrossOver, called a **variant**. Here, only `lib/dxmt` is replaced in that copy. Each launch option has its own job:
+
+| Launch option | What it does |
+|---|---|
+| `NOTPROTON_RUNNER_VARIANT=dxmt-v081` | Uses the copy with DXMT 0.81 |
+| `CX_GRAPHICS_BACKEND=dxmt` | Uses DXMT instead of D3DMetal |
+| `WINEMSYNC=1` | Turns on faster thread synchronization. It isn't part of the fix |
+
+The variant is tied to CrossOver build `26.3.0.39832`, so a CrossOver update needs a new build number in its settings file.
+
+### What still isn't supported
+
+The game also asks for **geometry shader stream output**, which saves a geometry shader's results for later use. DXMT 0.81 doesn't support it and logs `CreateGeometryShaderWithStreamOutput: not supported, expect problem`. The game keeps running, but effects that depend on it may be missing.
 
 ## Credits
 
