@@ -76,7 +76,8 @@ Your Steam settings are backed up before they change, and launch options you add
 
 This is an early version:
 
-- The game has been tested on one Mac (M4 Pro, macOS 27.3) for about two minutes, up to loading into the world.
+- It has been tested on two Macs: an M4 Pro with macOS 27.3 and a MacBook Air M2 with macOS 15.8.3.
+- On the M4 Pro, the game ran for about two minutes, up to loading into the world. Longer sessions still need testing.
 - The app's full setup has only run in simulation so far.
 - Some effects may be missing or look wrong, because DXMT doesn't support one graphics feature the game uses.
 - CrossOver 27 preview crashed while the world loaded, so use 26.3.
@@ -86,5 +87,11 @@ If something goes wrong, see the [troubleshooting table](PSO2-NGS-HOWTO.md#if-so
 ## Credits
 
 This builds on [NotProton](https://github.com/NotProtonNot/NotProton), [DXMT](https://github.com/3Shain/dxmt) and [CrossOver](https://www.codeweavers.com/crossover).
+
+## License
+
+Copyright © 2026 avalon-biskup. The code and guides are licensed under the [GNU General Public License v3.0](LICENSE): you can use, change and share them, and if you share a changed version, you must share its source code under the same license.
+
+The license doesn't cover the game artwork in the screenshots, which belongs to SEGA.
 
 <sub>Unofficial. Not made or supported by SEGA, Valve or CodeWeavers. Phantasy Star Online 2 New Genesis and the artwork in the screenshots belong to SEGA.</sub>

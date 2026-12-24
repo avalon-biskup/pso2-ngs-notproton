@@ -4,7 +4,7 @@ Tested on December 24, 2026: the game logs in and loads into the world. The test
 
 | | Tested with |
 |---|---|
-| Mac | Apple M4 Pro, macOS 27.3 |
+| Macs | Apple M4 Pro with macOS 27.3, MacBook Air M2 with macOS 15.8.3 |
 | NotProton | 1.3.1 |
 | CrossOver | 26.3 (build 26.3.0.39832) |
 | DXMT | 0.81 |
