@@ -5,7 +5,7 @@ A Mac app that does the steps in [the how-to](../PSO2-NGS-HOWTO.md) for you and 
 | Step | What the app does |
 |---|---|
 | 1. Check your Mac | Checks the processor, Rosetta and free space |
-| 2–4. Find Steam, CrossOver 26.3 and NotProton | Checks each one, links to its official page if it's missing, and continues once it's ready |
+| 2–4. Find Steam, CrossOver 26.3 and NotProton | Checks each one, links to its official page if it's missing, asks you to start Steam after setting up NotProton, and continues once it's ready |
 | 5. Download DXMT 0.81 | Downloads it from DXMT's GitHub page and verifies its checksum |
 | 6. Add DXMT to NotProton | Unpacks, verifies and signs the files, then adds the variant |
 | 7. Set up the game in Steam | Closes Steam after you agree, backs up two settings files, selects CrossOver 26.3, sets the launch options and opens Steam again |

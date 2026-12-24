@@ -170,3 +170,41 @@ func handlesRealSteamFiles() throws {
     }
     #expect(text.hasPrefix("macOS doesn't let this app look in"))
 }
+
+@Test func guidesThroughNotProton() async throws {
+    let home = FileManager.default.temporaryDirectory.appending(path: "pso2setup-\(UUID().uuidString)")
+    defer { try? FileManager.default.removeItem(at: home) }
+    let world = try World.demo(in: home)
+    let files = FileManager.default
+    func waiting() async -> (String, String?)? {
+        let check = await Step.notProton.check(world, Report(note: { _ in }, now: { _, _ in }))
+        guard case .waiting(let text, let action, _) = check else { return nil }
+        return (text, action?.title)
+    }
+    #expect(await waiting() == nil)
+
+    // NotProton is set up, but Steam hasn't started since.
+    let script = try Data(contentsOf: world.tool.appending(path: "run"))
+    try files.removeItem(at: world.tool)
+    let open = try #require(await waiting())
+    #expect(open.0.hasPrefix("Waiting for Steam") && open.1 == nil)
+    world.askSteamToQuit()
+    while world.steamRunning() { try await Task.sleep(for: .milliseconds(50)) }
+    let closed = try #require(await waiting())
+    #expect(closed.0.contains("Now start Steam") && closed.1 == "Start Steam")
+
+    // Steam starts and adds the tool.
+    try files.createDirectory(at: world.tool, withIntermediateDirectories: true)
+    try Data("\(Pins.crossOverBuild)\n".utf8).write(to: world.tool.appending(path: "build"))
+    try Data("old".utf8).write(to: world.tool.appending(path: "run"))
+    #expect(try #require(await waiting()).0.contains("too old"))
+    try script.write(to: world.tool.appending(path: "run"))
+    #expect(await waiting() == nil)
+
+    try files.removeItem(at: world.runner)
+    let unset = try #require(await waiting())
+    #expect(unset.0.contains("then start Steam") && unset.1 == "Open NotProton")
+    let find = world.findApp
+    world.findApp = { $0 == World.notProtonID ? [] : find($0) }
+    #expect(try #require(await waiting()).1 == "Get NotProton")
+}

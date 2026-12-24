@@ -92,7 +92,7 @@ extension Step {
 
     static let notProton = Step(
         id: "notproton", title: "Find NotProton",
-        about: "NotProton adds Steam Play to Steam for Mac, so Windows games install and run from your library like on a Steam Deck.",
+        about: "NotProton adds Steam Play to Steam for Mac, so Windows games install and run from your library like on a Steam Deck. Once you've set it up, start Steam: that's when CrossOver 26.3 is added to it.",
         symbol: "puzzlepiece.extension",
         check: { world, report in
             guard let app = world.findApp(World.notProtonID).first else {
@@ -102,12 +102,20 @@ extension Step {
             let openIt = Action(title: "Open NotProton", kind: .open(app))
             let build = (try? String(contentsOf: world.tool.appending(path: "build"), encoding: .utf8))?
                 .trimmingCharacters(in: .whitespacesAndNewlines)
-            guard world.findApp(World.steamID).contains(where: World.carriesNotProton), world.runner.exists, build == Pins.crossOverBuild else {
-                return .waiting("NotProton hasn't set up Steam with CrossOver 26.3 yet. Open it and follow its install steps.", openIt, nil)
+            guard world.findApp(World.steamID).contains(where: World.carriesNotProton), world.runner.exists else {
+                return .waiting("NotProton hasn't set up Steam with CrossOver 26.3 yet. Open it and follow its install steps, then start Steam.", openIt, nil)
+            }
+            // NotProton's part inside Steam writes the tool each time Steam starts, never before.
+            guard build == Pins.crossOverBuild else {
+                if world.steamRunning() {
+                    return .waiting("Waiting for Steam to add CrossOver 26.3. If nothing happens within a minute, quit Steam and open it again.", nil, nil)
+                }
+                return .waiting("NotProton is set up. Now start Steam, so it can add CrossOver 26.3.",
+                                Action(title: "Start Steam", kind: .startSteam), nil)
             }
             let script = (try? String(contentsOf: world.tool.appending(path: "run"), encoding: .utf8)) ?? ""
             guard script.contains("np_variant_resolve") else {
-                return .waiting("This NotProton is too old to use a separate DXMT. Update it to 1.3.1 or later.", openIt, nil)
+                return .waiting("This NotProton is too old to use a separate DXMT. Update it to 1.3.1 or later, then quit Steam and open it again.", openIt, nil)
             }
             let version = (NSDictionary(contentsOf: app.appending(path: "Contents/Info.plist"))?["CFBundleShortVersionString"] as? String) ?? ""
             report.note("Steam Play is on, with CrossOver 26.3 ready")

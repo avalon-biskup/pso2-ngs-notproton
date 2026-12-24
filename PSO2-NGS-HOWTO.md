@@ -20,9 +20,10 @@ Tested on December 24, 2026: the game logs in and loads into the world. The test
 
 1. Install Steam for Mac, CrossOver 26.3 and [NotProton](https://github.com/NotProtonNot/NotProton).
 2. Open NotProton and let it set up Steam and CrossOver 26.3.
-3. In Steam, right-click **Phantasy Star Online 2 New Genesis** and open **Properties → Compatibility**.
-4. Turn on **Force the use of a specific Steam Play compatibility tool** and select **CrossOver 26.3**.
-5. Install the game.
+3. Start Steam. NotProton adds CrossOver 26.3 to Steam each time it starts, so it won't be in the list before that.
+4. In Steam, right-click **Phantasy Star Online 2 New Genesis** and open **Properties → Compatibility**.
+5. Turn on **Force the use of a specific Steam Play compatibility tool** and select **CrossOver 26.3**.
+6. Install the game.
 
 ## 2. Add DXMT 0.81
 
@@ -99,6 +100,7 @@ NOTPROTON_RUNNER_VARIANT=dxmt-v081 CX_GRAPHICS_BACKEND=dxmt DXMT_METALFX_SPATIAL
 
 | Problem | What to do |
 |---|---|
+| **CrossOver 26.3** isn't in Steam's list | Quit Steam and open it again. If it's still missing, open NotProton and check that its setup is finished. |
 | "Unhandled page fault" as soon as the game starts | `CX_GRAPHICS_BACKEND=dxmt` is missing from the launch options. |
 | The game crashes after you choose a character | The variant isn't being used. Check the launch options, the `.conf` file and that CrossOver **26.3** is selected. |
 | It stopped working after a CrossOver or NotProton update | The CrossOver build may have changed. Run the command below and put the number it prints on the `build =` line of the `.conf` file. |
