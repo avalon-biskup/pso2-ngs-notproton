@@ -23,6 +23,9 @@ struct PSO2SetupApp: App {
         .windowStyle(.hiddenTitleBar)
         .windowResizability(.contentSize)
         .commands {
+            CommandGroup(replacing: .appInfo) {
+                Button("About PSO2 NGS Setup") { Self.showAbout() }
+            }
             CommandGroup(replacing: .help) {
                 Button("Show Settings Backups") {
                     let folder = setup.world.backups
@@ -31,6 +34,19 @@ struct PSO2SetupApp: App {
                 }
             }
         }
+    }
+
+    /// The standard About window, with a link to the project.
+    private static func showAbout() {
+        let centered = NSMutableParagraphStyle()
+        centered.alignment = .center
+        let link = NSAttributedString(string: "github.com/avalon-biskup/pso2-ngs-notproton", attributes: [
+            .link: URL(string: "https://github.com/avalon-biskup/pso2-ngs-notproton")!,
+            .font: NSFont.systemFont(ofSize: NSFont.smallSystemFontSize),
+            .paragraphStyle: centered,
+        ])
+        NSApplication.shared.orderFrontStandardAboutPanel(options: [.credits: link])
+        NSApplication.shared.activate()
     }
 }
 

@@ -22,19 +22,11 @@ public final class Setup {
         public var id: String { step.id }
     }
 
-    public enum Launch: Equatable {
-        case none, checking, starting, right, unseen
-        case withoutOptions          // Steam didn't pass on the launch options
-        case withoutVariant(String)  // NotProton got them but couldn't use DXMT 0.81, and why
-    }
-
     public let world: World
     public private(set) var rows = Step.all.map { Row(step: $0) }
     public private(set) var isRunning = false
-    public private(set) var launch = Launch.none
     public private(set) var hasLookedAround = false
     private var approved = false
-    private var steamIgnoredOptions = false
     private var task: Task<Void, Never>?
     private let pause: Duration
 
@@ -72,10 +64,9 @@ public final class Setup {
     }
 
     public func start() {
-        guard !isRunning, launch != .starting else { return }
+        guard !isRunning else { return }
         isRunning = true
         approved = false
-        launch = .none
         task = Task {
             for index in rows.indices {
                 guard await finish(index) else { break }
@@ -108,13 +99,7 @@ public final class Setup {
         )
         var ran = false
         while !Task.isCancelled {
-            var check = await Task.detached(operation: { await step.check(world, report) }).value
-            if case .done = check, step.id == "configure", steamIgnoredOptions {
-                // The files are right, but the running Steam didn't use them. Closing it and writing them again settles it.
-                if ran { steamIgnoredOptions = false } else {
-                    check = world.gameRunning() ? .waiting("The game is still running. Quit it, then this step continues by itself.", nil, nil) : .ready
-                }
-            }
+            let check = await Task.detached(operation: { await step.check(world, report) }).value
             switch check {
             case .done(let text):
                 await Task.yield()
@@ -169,95 +154,5 @@ public final class Setup {
         guard rows[index].state == .working else { return }
         rows[index].message = text
         rows[index].fraction = fraction
-    }
-
-    /// Checks every step again, repairs what isn't in place, and only then starts the game.
-    /// Afterwards it reads NotProton's log to see whether DXMT 0.81 was really used.
-    public func play() {
-        guard !isRunning, launch != .checking, launch != .starting else { return }
-        isRunning = true
-        approved = false
-        launch = .checking
-        task = Task {
-            let ready = await makeReady()
-            isRunning = false
-            guard ready, !Task.isCancelled else {
-                launch = .none
-                return
-            }
-            await startGame()
-        }
-    }
-
-    private func makeReady() async -> Bool {
-        let world = world, silent = Report(note: { _ in }, now: { _, _ in })
-        var broken: [Int] = []
-        for index in rows.indices {
-            let step = rows[index].step
-            if case .done = await Task.detached(operation: { await step.check(world, silent) }).value,
-               !(step.id == "configure" && steamIgnoredOptions) { continue }
-            broken.append(index)
-        }
-        for index in broken {
-            rows[index].state = .pending
-            rows[index].message = ""
-        }
-        for index in broken {
-            guard await finish(index) else { return false }
-        }
-        return true
-    }
-
-    private func startGame() async {
-        launch = .starting
-        let world = world
-        if !world.steamReady() {
-            if !world.steamRunning() { world.startSteam() }
-            // Steam can drop a link it gets before it has signed in. Offline it never does, so don't wait forever.
-            let deadline = Date.now.addingTimeInterval(60)
-            while !world.steamReady(), Date.now < deadline { try? await Task.sleep(for: pause) }
-            try? await Task.sleep(for: pause)
-        }
-        let log = world.launchLog
-        let old = log.flatMap { try? Data(contentsOf: $0) } ?? Data()
-        world.open(URL(string: "steam://rungameid/\(Pins.app)")!)
-        // The first launch also installs what the game needs and builds the DXMT copy, so keep
-        // waiting for as long as the log moves.
-        var deadline = Date.now.addingTimeInterval(300)
-        var seen = old.count
-        while Date.now < deadline {
-            try? await Task.sleep(for: pause)
-            guard let log, let data = try? Data(contentsOf: log) else { continue }
-            if data.count != seen {
-                seen = data.count
-                deadline = Date.now.addingTimeInterval(300)
-            }
-            // NotProton empties the log when it gets long.
-            let fresh = data.starts(with: old) ? data.dropFirst(old.count) : data[...]
-            if let result = Self.readLaunch(String(decoding: fresh, as: UTF8.self)) {
-                steamIgnoredOptions = result == .withoutOptions
-                launch = result
-                return
-            }
-        }
-        launch = .unseen
-    }
-
-    /// Steam runs NotProton more than once per launch. It first runs the game's install script,
-    /// without the launch options, so only the run that starts the game says which DXMT was used.
-    nonisolated static func readLaunch(_ log: String) -> Launch? {
-        let lines = Array(log.components(separatedBy: .newlines).dropLast())  // the last one may be half written
-        guard let verb = lines.lastIndex(of: "verb=waitforexitandrun") else { return nil }
-        let end = lines[verb...].firstIndex { $0.hasPrefix("=== notproton run ") } ?? lines.endIndex
-        guard let runner = lines[verb..<end].firstIndex(where: { $0.hasPrefix("runner: build ") }), runner + 1 < end else { return nil }
-        let next = lines[runner + 1]
-        if next.hasPrefix("runner: variant asked for "), let used = next.components(separatedBy: ", using ").last {
-            return used.components(separatedBy: "+").contains("dxmt-v081") ? .right : .withoutOptions
-        }
-        guard next.hasPrefix("=== runner variant ") else { return .withoutOptions }
-        // NotProton gives its reason just before the run it belongs to.
-        let start = lines[..<verb].lastIndex { $0.hasPrefix("=== notproton run ") } ?? verb
-        let reason = lines[..<start].last.flatMap { $0.hasPrefix("=== variants: ") ? $0 : nil }
-        return .withoutVariant(reason?.dropFirst(14).replacingOccurrences(of: " ===", with: "") ?? "")
     }
 }

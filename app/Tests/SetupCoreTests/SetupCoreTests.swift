@@ -56,33 +56,6 @@ two \\"quoted\\" C:\\\\x"
     #expect(LaunchOptions.merged(into: mine) == mine)
 }
 
-@Test func readsWhichRunnerAGameUsed() {
-    let script = "=== notproton run 1 ===\nverb=run\nrunner: build 1 (x) at y\na\nb\nc\nd\n=== helper exited status=0 ===\n"
-    let game = "=== notproton run 2 ===\nverb=waitforexitandrun\nargs:\nrunner: build 1 (x) at y\n"
-    let used = "runner: variant asked for dxmt-v081, using dxmt-v081\n"
-    #expect(Setup.readLaunch("starting\n") == nil)
-    // The install script never gets the launch options, which says nothing about the game.
-    #expect(Setup.readLaunch(script) == nil)
-    #expect(Setup.readLaunch(script + game) == nil)
-    #expect(Setup.readLaunch(script + game + "runner: variant asked for dx") == nil)
-    #expect(Setup.readLaunch(script + game + used) == .right)
-    #expect(Setup.readLaunch(script + game + used + "more\n" + script) == .right)
-    #expect(Setup.readLaunch(script + game + "sync: from default\n") == .withoutOptions)
-    let refused = "=== runner variant dxmt-v081 not installed, using the base runner ===\n"
-    #expect(Setup.readLaunch(script + "=== variants: dxmt-v081 is left out ===\n" + game + refused) == .withoutVariant("dxmt-v081 is left out"))
-    #expect(Setup.readLaunch(script + game + refused) == .withoutVariant(""))
-}
-
-@Test func knowsWhenSteamIsSignedIn() {
-    let on = "[2026-12-24 14:08:55] [Logged On, 4, 15] [U:1:1] processing complete\n"
-    let off = "[2026-12-24 17:27:59] [Logged Off, 0, 0] [U:1:1] Log session ended\n"
-    #expect(World.isSignedIn(on))
-    #expect(!World.isSignedIn(on + off))
-    #expect(!World.isSignedIn(on + off + "[2026-12-24 17:30:00] [Logging On, 4, 1] [U:1:1] x\n"))
-    #expect(World.isSignedIn(off + on + "a line without a state\n"))
-    #expect(!World.isSignedIn(""))
-}
-
 @Test func usesTheAccountThatSignedInLast() throws {
     let home = FileManager.default.temporaryDirectory.appending(path: "pso2setup-\(UUID().uuidString)")
     defer { try? FileManager.default.removeItem(at: home) }
@@ -141,58 +114,32 @@ two \\"quoted\\" C:\\\\x"
     while again.isRunning { try await Task.sleep(for: .milliseconds(20)) }
     #expect(again.isFinished)
 
-    /// Plays, clicks what the app asks for, and returns the settings Steam had when the game was started.
-    let open = world.open
-    var asked: [String] = [], atLaunch: [String] = []
-    world.open = { url in
-        if url.absoluteString.hasPrefix("steam://rungameid") {
-            atLaunch.append((try? VDF(Data(contentsOf: world.accountConfig!)).value(Step.options)) ?? "none")
-            #expect(Step.filesAreInstalled(world) && Step.variantIsWritten(world) && world.steamRunning())
-        }
-        open(url)
-    }
-    func play() async throws {
-        asked = []
-        atLaunch = []
-        again.play()
-        while again.isRunning || again.launch == .starting {
-            if again.isRunning, let index = again.current, case .waiting(let action?) = again.rows[index].state {
-                asked.append(action.title)
-                again.perform(action)
-            }
-            try await Task.sleep(for: .milliseconds(20))
-        }
-    }
-    let right = "NOTPROTON_RUNNER_VARIANT=dxmt-v081 CX_GRAPHICS_BACKEND=dxmt WINEMSYNC=1 %command% -windowed"
-
-    // Nothing to repair: it doesn't touch Steam and starts the game.
-    try await play()
-    #expect(again.launch == .right && asked.isEmpty && atLaunch == [right])
-
     // The launch options, the DXMT files and the variant went missing after the setup.
     var local = try VDF(Data(contentsOf: world.accountConfig!))
     try local.set(Step.options, to: "-windowed")
     try local.data.write(to: world.accountConfig!)
     try FileManager.default.removeItem(at: world.dxmt)
     try FileManager.default.removeItem(at: world.variant)
-    try await play()
-    #expect(again.launch == .right && again.isFinished)
-    #expect(Set(asked) == ["Close Steam and continue"] && atLaunch == [right])
-
-    // Steam ignores the options although its files are right, so the next Play restarts it.
-    let working = world.open
-    world.open = { url in
-        guard url.absoluteString.hasPrefix("steam://rungameid") else { return working(url) }
-        let old = (try? String(contentsOf: world.launchLog!, encoding: .utf8)) ?? ""
-        try? Data((old + "=== notproton run 3 ===\nverb=waitforexitandrun\nrunner: build 1 (x) at y\nsync: x\n").utf8).write(to: world.launchLog!)
+    let later = Setup(world: world, pause: .milliseconds(100))
+    await later.lookAround()
+    #expect(!later.isFinished)
+    var asked: Set<String> = []
+    later.start()
+    while later.isRunning {
+        if let index = later.current, case .waiting(let action?) = later.rows[index].state {
+            asked.insert(action.title)
+            later.perform(action)
+        }
+        try await Task.sleep(for: .milliseconds(20))
     }
-    try await play()
-    #expect(again.launch == .withoutOptions && asked.isEmpty)
-    world.open = working
-    try await play()
-    #expect(again.launch == .right && Set(asked) == ["Close Steam and continue"] && atLaunch == [right])
-    try await play()
-    #expect(again.launch == .right && asked.isEmpty)
+    #expect(later.isFinished && asked == ["Close Steam and continue"])
+    #expect(Step.filesAreInstalled(world) && Step.variantIsWritten(world))
+    #expect(try VDF(Data(contentsOf: world.accountConfig!)).value(Step.options) == options)
+
+    // Opening the app on a finished setup goes straight to the last screen.
+    let reopened = Setup(world: world)
+    await reopened.lookAround()
+    #expect(reopened.isFinished && reopened.current == nil)
 }
 
 @MainActor @Test func stopsOnADownloadThatIsNotTheRelease() async throws {
@@ -226,12 +173,14 @@ func handlesRealSteamFiles() throws {
         #expect(other.data.count > original.count)
     }
     #expect(world.game?.isInstalled == true)
-    // The log of a real session: the last launch used DXMT 0.81 and an install script ran before it.
-    if let log = world.launchLog.flatMap({ try? String(contentsOf: $0, encoding: .utf8) }), log.contains("using dxmt-v081") {
-        #expect(Setup.readLaunch(log) == .right)
-        let game = try #require(log.range(of: "verb=waitforexitandrun", options: .backwards))
-        #expect(Setup.readLaunch(String(log[..<game.lowerBound])) != .right)
-    }
+}
+
+/// On a Mac that is set up, the app opens on the last screen.
+@MainActor @Test(.enabled(if: ProcessInfo.processInfo.environment["REAL_STEAM"] == "1"))
+func findsThisMacReady() async {
+    let setup = Setup(world: .real())
+    await setup.lookAround()
+    #expect(setup.isFinished, "\(setup.rows.map { "\($0.id): \($0.state)" })")
 }
 
 @MainActor @Test func explainsAFailedDownload() async throws {

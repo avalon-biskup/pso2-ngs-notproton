@@ -31,12 +31,10 @@ extension World {
 
         let running = Flag(true)
         let manifest = "\(steam)/steamapps/appmanifest_\(Pins.app).acf"
-        let log = "\(steam)/steamapps/compatdata/\(Pins.app)/notproton-run.log"
         let world = World(
             home: home, isDemo: true,
             findApp: { apps[$0].map { [$0] } ?? [] },
             steamRunning: { running.on },
-            steamReady: { running.on },
             gameRunning: { false },
             askSteamToQuit: { DispatchQueue.global().asyncAfter(deadline: .now() + 1) { running.on = false } },
             startSteam: { running.on = true },
@@ -51,13 +49,6 @@ extension World {
                             try await Task.sleep(for: .milliseconds(250))
                         }
                     }
-                } else if url.absoluteString.hasPrefix("steam://rungameid") {
-                    // As in a real launch, the install script runs first and without the launch options.
-                    let old = (try? String(contentsOf: home.appending(path: log), encoding: .utf8)) ?? ""
-                    let script = "=== notproton run \(Date.now) ===\nverb=run\nrunner: build \(Pins.crossOverBuild) (CrossOver 26.3) at /x\nsync: WINEMSYNC=1 from default\n=== helper exited status=0 ===\n"
-                    let game = "=== notproton run \(Date.now) ===\nverb=waitforexitandrun\nrunner: build \(Pins.crossOverBuild) (CrossOver 26.3) at /x\nrunner: variant asked for dxmt-v081, using dxmt-v081\nsync: WINEMSYNC=1 from environment\n"
-                    DispatchQueue.global().asyncAfter(deadline: .now() + 1) { try? write(old + script, log) }
-                    DispatchQueue.global().asyncAfter(deadline: .now() + 3) { try? write(old + script + game, log) }
                 }
             },
             hasRosetta: { true }

@@ -22,7 +22,7 @@ struct SetupView: View {
                         ScrollView { StepDetail(row: shown, number: number(shown)) { setup.perform($0) } }
                             .scrollBounceBehavior(.basedOnSize)
                     } else {
-                        Finished(setup: setup)
+                        Finished()
                     }
                 }
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
@@ -50,15 +50,13 @@ struct SetupView: View {
             if setup.isRunning {
                 Button("Stop") { setup.stop() }
             } else if setup.isFinished {
-                Button("Check again") { setup.start() }.disabled(setup.launch == .starting)
+                Button("Check again") { setup.start() }
             } else {
-                Button {
+                Button(startTitle) {
                     picked = nil
                     setup.start()
-                } label: {
-                    Text(startTitle).foregroundStyle(setup.hasLookedAround ? AnyShapeStyle(.white) : AnyShapeStyle(.secondary))
                 }
-                .buttonStyle(.borderedProminent)
+                .buttonStyle(.photon)
                 .keyboardShortcut(.defaultAction)
                 .disabled(!setup.hasLookedAround)
             }
@@ -317,8 +315,8 @@ private struct StepDetail: View {
             }
             if case .waiting(let action?) = row.state {
                 if action.kind == .approve || row.fraction == nil {
-                    Button { perform(action) } label: { Text(action.title).foregroundStyle(.white) }
-                        .buttonStyle(.borderedProminent).controlSize(.large)
+                    Button(action.title) { perform(action) }
+                        .buttonStyle(.photon).controlSize(.large)
                 } else {
                     Button(action.title) { perform(action) }.controlSize(.large)
                 }
@@ -372,26 +370,15 @@ private struct ByHand: View {
 }
 
 private struct Finished: View {
-    let setup: Setup
-
     var body: some View {
         VStack(alignment: .leading, spacing: 18) {
             Text("Ready to play").font(.system(size: 26, weight: .bold))
-            Text("Start the game here or from Steam. In the PSO2 launcher, start the game, choose your character and wait for the world to load. Play checks DXMT 0.81 and the launch options first, and fixes them if needed.")
+            Text("Start the game from Steam. In the PSO2 launcher, start the game, choose your character and wait for the world to load. The first launch can take several minutes.")
                 .foregroundStyle(.secondary).lineSpacing(2).fixedSize(horizontal: false, vertical: true)
-            Button { setup.play() } label: {
-                Label("Play", systemImage: "play.fill").font(.system(size: 15, weight: .semibold)).padding(.horizontal, 14)
-                    .foregroundStyle(.white)
-            }
-            .buttonStyle(.borderedProminent).controlSize(.extraLarge)
-            .disabled(setup.isRunning || setup.launch == .starting)
-            if let launchLine {
-                Label(launchLine.0, systemImage: launchLine.1)
-                    .foregroundStyle(launchLine.2).fixedSize(horizontal: false, vertical: true)
-            }
             VStack(alignment: .leading, spacing: 8) {
                 Text("Good to know").font(.headline)
                 Text("The game's anti-cheat accepted this setup in testing, but SEGA doesn't support it and an update could change that. Play at your own risk.")
+                Text("If the game stops working after an update, open this app again. It checks every step and shows what needs repair.")
                 Text("Some effects may be missing or look wrong. If NotProton asks to rebuild the prefix, choose the option that backs it up first.")
             }
             .font(.callout).foregroundStyle(.secondary).padding(.top, 10)
@@ -399,16 +386,24 @@ private struct Finished: View {
         }
         .padding(28)
     }
+}
 
-    private var launchLine: (String, String, Color)? {
-        switch setup.launch {
-        case .none: nil
-        case .checking: ("Checking DXMT 0.81 and the launch options…", "hourglass", .secondary)
-        case .starting: ("Starting the game… The first time can take several minutes.", "hourglass", .secondary)
-        case .right: ("The game started with DXMT 0.81.", "checkmark.circle.fill", .done)
-        case .withoutOptions: ("Steam started the game without its launch options, so it will probably crash. Quit it and click Play again. The app will then restart Steam with the right ones.", "exclamationmark.triangle.fill", .orange)
-        case .withoutVariant(let reason): ("NotProton couldn't use DXMT 0.81, so the game will probably crash. Quit it and click Play again.\(reason.isEmpty ? "" : " NotProton says: \(reason)")", "exclamationmark.triangle.fill", .orange)
-        case .unseen: ("The game hasn't started yet. Check Steam for a message, then click Play again.", "exclamationmark.triangle.fill", .orange)
-        }
+/// The blue button. The system's own changes its background with the window's focus and the macOS version,
+/// which can leave the title unreadable.
+struct PhotonButtonStyle: ButtonStyle {
+    @Environment(\.isEnabled) private var isEnabled
+
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .foregroundStyle(isEnabled ? AnyShapeStyle(.white) : AnyShapeStyle(.secondary))
+            .padding(.horizontal, 12)
+            .frame(minHeight: 28)
+            .background(isEnabled ? AnyShapeStyle(Color.photon) : AnyShapeStyle(.quaternary), in: .rect(cornerRadius: 7))
+            .brightness(configuration.isPressed ? -0.1 : 0)
+            .contentShape(.rect(cornerRadius: 7))
     }
+}
+
+extension ButtonStyle where Self == PhotonButtonStyle {
+    static var photon: PhotonButtonStyle { PhotonButtonStyle() }
 }

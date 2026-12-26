@@ -13,7 +13,7 @@ One app checks your Mac, adds the graphics fix the game needs and sets everythin
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/ready-dark.webp">
-  <img src="docs/ready-light.webp" width="760" alt="The app with all eight steps done and a Play button">
+  <img src="docs/ready-light.webp" width="760" alt="The app with all eight steps done">
 </picture>
 
 </div>
@@ -45,7 +45,7 @@ If something is missing, the app tells you what to do and continues once it's in
 1. Download the zip from [**Releases**](https://github.com/avalon-biskup/pso2-ngs-notproton/releases), unzip it and move the app to Applications.
 2. Open the app. macOS blocks it the first time because it isn't notarized by Apple. To allow it, go to **System Settings → Privacy & Security** and click **Open Anyway**.
 3. Click **Start setup** and follow the steps.
-4. Click **Play**.
+4. Start the game from Steam.
 
 If macOS asks for access to a drive, allow it. The app looks for the game in your Steam libraries there.
 
@@ -67,7 +67,7 @@ If macOS asks for access to a drive, allow it. The app looks for the game in you
 3. **Adds it to NotProton** as a separate copy, used only by this game.
 4. **Sets up the game in Steam** with the right compatibility tool and launch options.
 5. **Follows the game download** in Steam.
-6. **Checks everything again when you click Play**, repairs what's missing, then confirms the game really used DXMT 0.81.
+6. **Checks everything again** each time you open it, and repairs what's missing when you click **Start setup**.
 
 Your Steam settings are backed up before they change, and launch options you added yourself are kept. Steps that are already done are skipped, so you can run it again at any time.
 
